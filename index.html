@@ -120,7 +120,7 @@ tr.dt>td{padding:0;border-bottom:1px solid var(--line)}
 <section class="view" id="v-songs" hidden>
   <div class="bar">
     <label>곡 검색<input id="sq" type="search" placeholder="곡 제목"></label>
-    <label>템포<select id="st"><option value="">전체</option><option value="F">Fast</option><option value="M">Medium</option><option value="S">Slow</option><option value="-">미지정</option></select></label>
+    <label>템포<select id="st"><option value="">전체</option><option value="5">Up</option><option value="4">Mid-Up</option><option value="3">Mid</option><option value="2">Mid-Slow</option><option value="1">Ballad</option><option value="-">미지정</option></select></label>
     <label>정렬<select id="ss"><option value="cnt">많이 부른 순</option><option value="last">최근 순</option><option value="old">오래 안 부른 순</option><option value="name">가나다 순</option></select></label>
   </div>
   <div class="scroll"><table id="stab"></table></div>
@@ -283,11 +283,11 @@ function songTable(){const M=new Map();
   for(const s of S)for(const x of songsOf(s)){const t=x.title.trim();if(!M.has(t))M.set(t,{t,c:0,last:"",keys:new Set(),leaders:new Map(),sub:"",ref:""});
     const m=M.get(t);m.c++;if(s.date>m.last)m.last=s.date;if(x.key)m.keys.add(x.key);if(x.sub)m.sub=x.sub;if(x.ref)m.ref=x.ref;if(s.leader)m.leaders.set(s.leader,(m.leaders.get(s.leader)||0)+1)}
   return M}
-let TEMPO={};const TL={F:"Fast",M:"Medium",S:"Slow"};
+let TEMPO={};const TL={1:"Ballad",2:"Mid-Slow",3:"Mid",4:"Mid-Up",5:"Up"};
 $("#st").onchange=()=>renderSongs();
 function renderSongs(){
   const M=songTable(),q=$("#sq").value.trim().toLowerCase(),o=$("#ss").value;
-  const tp=$("#st").value;let L=[...M.values()].filter(m=>(!q||(m.t+" "+m.sub).toLowerCase().includes(q))&&(!tp||(TEMPO[m.t]||"-")===tp));
+  const tp=$("#st").value;let L=[...M.values()].filter(m=>(!q||(m.t+" "+m.sub).toLowerCase().includes(q))&&(!tp||String(TEMPO[m.t]||"-")===tp));
   L.sort(o==="cnt"?(a,b)=>b.c-a.c||b.last.localeCompare(a.last):o==="last"?(a,b)=>b.last.localeCompare(a.last):o==="old"?(a,b)=>a.last.localeCompare(b.last):(a,b)=>a.t.localeCompare(b.t,"ko"));
   $("#stab").innerHTML=`<thead><tr><th>곡</th><th class="n">횟수</th><th>키</th><th>인도자</th><th>마지막</th></tr></thead><tbody>`+
    (L.map(m=>`<tr class="pick" data-s="${esc(m.t)}"><td><b>${esc(m.t)}</b>${TEMPO[m.t]?`<span class="tp">${TL[TEMPO[m.t]]}</span>`:""}${m.sub?`<div class="sm">${esc(m.sub)}</div>`:""}</td><td class="n">${m.c}</td><td>${[...m.keys].map(k=>`<span class="k" style="margin:0 4px 0 0">${esc(k)}</span>`).join("")}</td><td class="sm">${[...m.leaders].sort((a,b)=>b[1]-a[1]).map(([n,c])=>esc(n)+" "+c).join(", ")}</td><td class="sm" style="white-space:nowrap">${esc(m.last)}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">곡이 없습니다.</td></tr>`)+"</tbody>";
