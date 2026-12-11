@@ -66,6 +66,8 @@ ol.sl{margin:0;padding:12px 16px 12px 40px}ol.sl li{padding:3px 0}
 .k{display:inline-block;font-size:12px;font-weight:500;color:var(--mut);background:var(--soft);border-radius:4px;padding:0 6px;margin-left:8px;white-space:nowrap;vertical-align:1px}
 .sm{font-size:13px;color:var(--mut)}
 .rk{margin:10px 0 4px;font-size:14px}.rk b{color:var(--berry)}
+#ptab .rs{display:none}
+@media(max-width:600px){#ptab .rc{display:none}#ptab .rs{display:table-cell;line-height:1.4}#ptab .meter{min-width:56px}}
 .tp{font-size:11px;font-weight:400;color:var(--mut);margin-left:6px;white-space:nowrap}
 .nw{font-size:10.5px;font-weight:400;color:light-dark(#c2a24a,#a8914f);margin-left:5px;white-space:nowrap;vertical-align:1px}
 .sep{display:flex;align-items:center;gap:10px;margin:0 16px;font-size:12px;color:var(--mut);opacity:.7}.sep::before,.sep::after{content:"";flex:1;border-top:1px dashed var(--line)}
@@ -255,9 +257,9 @@ function renderStats(){
   $("#kpis").innerHTML=[[F.length,"예배"],[P.size,"참여 인원"],[plays,"부른 곡 (연인원)"],[uniq.size,"서로 다른 곡"]].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
   const L=[...P.values()].sort((a,b)=>b.tot-a.tot||a.n.localeCompare(b.n,"ko")),max=Math.max(1,...L.map(p=>p.tot));
   const keys=ORDER.map(r=>r[0]);
-  $("#ptab").innerHTML=`<thead><tr><th>이름</th><th>참여</th>${keys.map(k=>`<th class="n">${RL[k]}</th>`).join("")}<th>최근</th></tr></thead><tbody>`+
-    (L.length?L.map(p=>`<tr class="pick" data-p="${esc(p.n)}"><td><b>${esc(p.n)}</b></td><td><div class="meter"><i style="width:${Math.max(4,p.tot/max*100)}%"></i><span>${p.tot}</span></div></td>${keys.map(k=>`<td class="n ${p.r[k]?"":"zero"}">${p.r[k]||"·"}</td>`).join("")}<td class="sm" style="white-space:nowrap">${esc(p.last)}</td></tr>`).join("")
-      :`<tr><td colspan="9" class="empty">이 기간에는 기록이 없습니다.</td></tr>`)+"</tbody>";
+  $("#ptab").innerHTML=`<thead><tr><th>이름</th><th>참여</th><th class="rs">역할</th>${keys.map(k=>`<th class="n rc">${RL[k]}</th>`).join("")}<th class="rc">최근</th></tr></thead><tbody>`+
+    (L.length?L.map(p=>`<tr class="pick" data-p="${esc(p.n)}"><td><b>${esc(p.n)}</b></td><td><div class="meter"><i style="width:${Math.max(4,p.tot/max*100)}%"></i><span>${p.tot}</span></div></td><td class="rs sm">${keys.filter(k=>p.r[k]).sort((a,b)=>p.r[b]-p.r[a]).map(k=>`${RL[k]} ${p.r[k]}`).join(" · ")}</td>${keys.map(k=>`<td class="n rc ${p.r[k]?"":"zero"}">${p.r[k]||"·"}</td>`).join("")}<td class="sm rc" style="white-space:nowrap">${esc(p.last)}</td></tr>`).join("")
+      :`<tr><td colspan="12" class="empty">이 기간에는 기록이 없습니다.</td></tr>`)+"</tbody>";
   if(pick){const r=findRow($("#ptab"),"data-p",pick),x=r&&personHTML(F);if(x)openAfter(r,x,false);else pick=null}
 }
 $("#ptab").onclick=e=>{if(e.target.closest("[data-close]")){shut($("#ptab"));pick=null;return}const r=e.target.closest("tr[data-p]");if(!r)return;const tb=$("#ptab"),same=pick===r.dataset.p;shut(tb);if(same){pick=null;return}pick=r.dataset.p;const x=personHTML(filtered());if(x)openAfter(r,x,true)};
