@@ -108,9 +108,7 @@ tr.dt>td{padding:0;border-bottom:1px solid var(--line)}
 </style>
 <section class="view" id="v-stats" hidden>
   <div class="bar">
-    <label>기간<select id="pp"><option value="all">전체 기간</option><option value="y">올해</option><option value="6">최근 6개월</option><option value="3">최근 3개월</option><option value="1">최근 1개월</option><option value="c">직접 지정</option></select></label>
-    <label>시작<input type="date" id="pf"></label>
-    <label>끝<input type="date" id="pt"></label>
+    <label>기간<select id="pp"><option value="all">전체 기간</option><option value="y">올해</option><option value="6">최근 6개월</option><option value="3">최근 3개월</option><option value="1">최근 1개월</option></select></label>
     <label>예배<select id="ptp"><option value="">전체</option></select></label>
   </div>
   <div class="kpis" id="kpis"></div>
@@ -243,12 +241,12 @@ function findRow(tb,attr,val){return [...tb.querySelectorAll(`tr[${attr}]`)].fin
 
 /* ---------- period ---------- */
 function range(){const p=$("#pp").value,t=today();
-  if(p==="all")return["0000","9999"];if(p==="c")return[$("#pf").value||"0000",$("#pt").value||"9999"];
+  if(p==="all")return["0000","9999"];
   if(p==="y")return[t.slice(0,4)+"-01-01",t];
   const d=new Date();d.setMonth(d.getMonth()-(+p));const f=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return[f,t]}
 function filtered(){const[f,t]=range(),tp=$("#ptp").value;return S.filter(s=>s.date>=f&&s.date<=t&&(!tp||cat(s.type)===tp))}
-$("#pp").onchange=()=>{const c=$("#pp").value==="c";$("#pf").disabled=$("#pt").disabled=!c;renderStats()};
-for(const id of["#pf","#pt","#ptp"])$(id).onchange=renderStats;
+$("#pp").onchange=renderStats;
+$("#ptp").onchange=renderStats;
 
 /* ---------- person stats ---------- */
 function renderStats(){
@@ -350,7 +348,7 @@ $("#impb").onclick=async()=>{const m=$("#impm");m.className="msg";let recs;
 /* ---------- boot ---------- */
 function all(){calcNew();refreshLists();renderList();renderStats();renderSongs();
   $("#sub").textContent=S.length?`${S[S.length-1].date.replaceAll("-",".")} – ${S[0].date.replaceAll("-",".")} · 예배 ${S.length}회 기록`:"기록 없음"}
-$("#pf").disabled=$("#pt").disabled=true;
+
 try{const t=localStorage.getItem("tab");if(t&&t!=="form")show(t)}catch(e){}
 document.querySelector('nav [data-v=form]').hidden=true;canWrite=false;
 $("#status").textContent="기록을 불러오는 중…";
