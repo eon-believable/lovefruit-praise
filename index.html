@@ -68,6 +68,7 @@ ol.sl{margin:0;padding:12px 16px 12px 40px}ol.sl li{padding:3px 0}
 .rk{margin:10px 0 4px;font-size:14px}.rk b{color:var(--berry)}
 #ptab .rs{display:none}
 @media(max-width:600px){#ptab .rc{display:none}#ptab .rs{display:table-cell;line-height:1.4}#ptab .meter{min-width:56px}}
+.sc{display:flex;flex-wrap:wrap;align-items:baseline}.sc .sm{flex-basis:100%;order:3}.sc.wr .sm{order:2}.sc.wr .tp{order:4;flex-basis:100%;margin-left:0}
 .tp{font-size:11px;font-weight:400;color:var(--mut);margin-left:6px;white-space:nowrap}
 .nw{font-size:10.5px;font-weight:400;color:light-dark(#c2a24a,#a8914f);margin-left:5px;white-space:nowrap;vertical-align:1px}
 .sep{display:flex;align-items:center;gap:10px;margin:0 16px;font-size:12px;color:var(--mut);opacity:.7}.sep::before,.sep::after{content:"";flex:1;border-top:1px dashed var(--line)}
@@ -201,7 +202,7 @@ function calcNew(){NEW=new Set();const seen=new Set();for(const s of S.slice().s
 
 /* ---------- tabs ---------- */
 function show(v){document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v));
-  document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="v-"+v);
+  document.querySelectorAll(".view").forEach(x=>x.hidden=x.id!=="v-"+v);if(v==="songs")fitSongCells();
   if(v==="form"&&!editId)openForm(null);try{localStorage.setItem("tab",v)}catch(e){}}
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{if(b.dataset.v==="form")editId=null;show(b.dataset.v)});
 
@@ -284,14 +285,17 @@ function songTable(){const M=new Map();
   for(const s of S)for(const x of songsOf(s)){const t=x.title.trim();if(!M.has(t))M.set(t,{t,c:0,last:"",keys:new Set(),leaders:new Map(),sub:"",ref:""});
     const m=M.get(t);m.c++;if(s.date>m.last)m.last=s.date;if(x.key)m.keys.add(x.key);if(x.sub)m.sub=x.sub;if(x.ref)m.ref=x.ref;if(s.leader)m.leaders.set(s.leader,(m.leaders.get(s.leader)||0)+1)}
   return M}
-let TEMPO={},RECKEY={};const TL={1:"Ballad",2:"Mid-Slow",3:"Mid",4:"Mid-Up",5:"Up"};
+let TEMPO={},RECKEY={};
+function fitSongCells(){for(const c of document.querySelectorAll("#stab .sc")){c.classList.remove("wr");const b=c.querySelector("b"),t=c.querySelector(".tp");if(t&&t.offsetTop>=b.offsetTop+b.offsetHeight-2)c.classList.add("wr")}}
+const songRO=new ResizeObserver(()=>{if(!$("#v-songs").hidden)fitSongCells()});songRO.observe(document.body);const TL={1:"Ballad",2:"Mid-Slow",3:"Mid",4:"Mid-Up",5:"Up"};
 $("#st").onchange=()=>renderSongs();
 function renderSongs(){
   const M=songTable(),q=$("#sq").value.trim().toLowerCase(),o=$("#ss").value;
   const tp=$("#st").value;let L=[...M.values()].filter(m=>(!q||(m.t+" "+m.sub).toLowerCase().includes(q))&&(!tp||String(TEMPO[m.t]||"-")===tp));
   L.sort(o==="cnt"?(a,b)=>b.c-a.c||b.last.localeCompare(a.last):o==="last"?(a,b)=>b.last.localeCompare(a.last):o==="old"?(a,b)=>a.last.localeCompare(b.last):(a,b)=>a.t.localeCompare(b.t,"ko"));
   $("#stab").innerHTML=`<thead><tr><th>곡</th><th class="n">횟수</th><th>키</th><th>인도자</th><th>마지막</th></tr></thead><tbody>`+
-   (L.map(m=>`<tr class="pick" data-s="${esc(m.t)}"><td><b>${esc(m.t)}</b>${TEMPO[m.t]?`<span class="tp">${TL[TEMPO[m.t]]}</span>`:""}${m.sub?`<div class="sm">${esc(m.sub)}</div>`:""}</td><td class="n">${m.c}</td><td>${(m.keys.size?[...m.keys]:(RECKEY[m.t]?[RECKEY[m.t]]:[])).map(k=>`<span class="k" style="margin:0 4px 0 0">${esc(k)}</span>`).join("")}</td><td class="sm">${[...m.leaders].sort((a,b)=>b[1]-a[1]).map(([n,c])=>esc(n)+" "+c).join(", ")}</td><td class="sm" style="white-space:nowrap">${esc(m.last)}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">곡이 없습니다.</td></tr>`)+"</tbody>";
+   (L.map(m=>`<tr class="pick" data-s="${esc(m.t)}"><td><div class="sc"><b>${esc(m.t)}</b>${TEMPO[m.t]?`<span class="tp">${TL[TEMPO[m.t]]}</span>`:""}${m.sub?`<div class="sm">${esc(m.sub)}</div>`:""}</div></td><td class="n">${m.c}</td><td>${(m.keys.size?[...m.keys]:(RECKEY[m.t]?[RECKEY[m.t]]:[])).map(k=>`<span class="k" style="margin:0 4px 0 0">${esc(k)}</span>`).join("")}</td><td class="sm">${[...m.leaders].sort((a,b)=>b[1]-a[1]).map(([n,c])=>`<div style="white-space:nowrap">${esc(n)} ${c}</div>`).join("")}</td><td class="sm" style="white-space:nowrap">${esc(m.last.slice(2))}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">곡이 없습니다.</td></tr>`)+"</tbody>";
+  fitSongCells();
   if(spick){const r=findRow($("#stab"),"data-s",spick);if(r)openAfter(r,songHTML(),false);else spick=null}
 }
 function songHTML(){
