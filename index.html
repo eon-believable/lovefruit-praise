@@ -195,8 +195,10 @@ function people(s){const m=new Map();for(const[r]of ORDER){if(r==="vocals")conti
 const songsOf=s=>(s.songs||[]).filter(x=>x&&x.title);
 const ord=s=>s.date+"|"+(((s.type||"").match(/\((\d+)부\)/)||[])[1]||"0")+"|"+s._id;
 const byNewest=(a,b)=>ord(b).localeCompare(ord(a));
-let NEW=new Set();
-function calcNew(){NEW=new Set();const seen=new Set();for(const s of S.slice().sort((a,b)=>ord(a).localeCompare(ord(b))))for(const x of songsOf(s)){const t=x.title.trim();if(!seen.has(t)){seen.add(t);NEW.add(s._id+"|"+t)}}}
+const SK=x=>x.title.trim()+"\u00a6"+(x.sub||"").trim();
+let NEW=new Set(),DUP=new Set();
+const SL=k=>{const[t,u]=k.split("\u00a6");return DUP.has(t)&&u?`${t} (${u})`:t};
+function calcNew(){NEW=new Set();const seen=new Set(),ts=new Map();for(const s of S.slice().sort((a,b)=>ord(a).localeCompare(ord(b))))for(const x of songsOf(s)){const t=SK(x);if(!seen.has(t)){seen.add(t);NEW.add(s._id+"|"+t)}const ti=x.title.trim();if(!ts.has(ti))ts.set(ti,new Set());ts.get(ti).add((x.sub||"").trim())}DUP=new Set([...ts].filter(([t,v])=>v.size>1).map(([t])=>t))}
 
 /* ---------- tabs ---------- */
 function show(v){document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-selected",b.dataset.v===v));
@@ -222,7 +224,7 @@ function renderList(){
     const team=ORDER.map(([r,l])=>{const v=r==="vocals"?(s.vocals||[]).join(", "):(s[r]||"");return `<div><b>${l}</b><span class="${v?"":"no"}">${esc(v||"—")}</span></div>`}).join("");
     let sl="",n=0,buf=[];const flush=()=>{if(buf.length){sl+=`<ol class="sl" start="${n-buf.length+1}">${buf.join("")}</ol>`;buf=[]}};
     for(const x of s.songs||[]){if(x&&x.sep){flush();sl+=`<div class="sep">${esc(x.sep)}</div>`;continue}if(!x||!x.title)continue;n++;
-      buf.push(`<li>${esc(x.title)}${x.key?`<span class="k">${esc(x.key)}</span>`:""}${NEW.has(s._id+"|"+x.title.trim())?'<span class="nw">NEW</span>':""}${x.sub?` <span class="sm">${esc(x.sub)}</span>`:""}${x.note?` <span class="sm">· ${esc(x.note)}</span>`:""}</li>`)}
+      buf.push(`<li>${esc(x.title)}${x.key?`<span class="k">${esc(x.key)}</span>`:""}${NEW.has(s._id+"|"+SK(x))?'<span class="nw">NEW</span>':""}${x.sub?` <span class="sm">${esc(x.sub)}</span>`:""}${x.note?` <span class="sm">· ${esc(x.note)}</span>`:""}</li>`)}
     flush();if(!n)sl="";
     return `<article class="svc"><div class="svc-h"><h3>${esc(fmtD(s.date))}</h3><span class="t">${esc(s.type||"")}</span><span class="sm">${songsOf(s).length}곡</span>${canWrite?`<button data-e="${esc(s._id)}">수정</button>`:""}</div>
       <div class="svc-b"><div class="team">${team}${s.memo?`<p class="sm">${esc(s.memo)}</p>`:""}</div>${sl?`<div>${sl}</div>`:'<p class="sm" style="padding:12px 16px;margin:0">곡 목록이 아직 없습니다.</p>'}</div></article>`}).join("")
@@ -251,7 +253,7 @@ $("#ptp").onchange=renderStats;
 /* ---------- person stats ---------- */
 function renderStats(){
   const F=filtered(),P=new Map();let plays=0;const uniq=new Set();
-  for(const s of F){for(const x of songsOf(s)){plays++;uniq.add(x.title.trim())}
+  for(const s of F){for(const x of songsOf(s)){plays++;uniq.add(SK(x))}
     for(const[n,rs]of people(s)){if(!P.has(n))P.set(n,{n,tot:0,r:{},last:""});const p=P.get(n);p.tot++;if(s.date>p.last)p.last=s.date;for(const r of rs)p.r[r]=(p.r[r]||0)+1}}
   $("#kpis").innerHTML=[[F.length,"예배"],[P.size,"참여 인원"],[plays,"부른 곡 (연인원)"],[uniq.size,"서로 다른 곡"]].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
   const L=[...P.values()].sort((a,b)=>b.tot-a.tot||a.n.localeCompare(b.n,"ko")),max=Math.max(1,...L.map(p=>p.tot));
@@ -267,12 +269,12 @@ function personHTML(F){
   const rc={},mates=new Map(),led=new Map();
   for(const s of mine){const pm=people(s);for(const r of pm.get(pick))rc[r]=(rc[r]||0)+1;
     for(const n of pm.keys())if(n!==pick)mates.set(n,(mates.get(n)||0)+1);
-    if(s.leader===pick)for(const x of songsOf(s)){const t=x.title.trim();led.set(t,(led.get(t)||0)+1)}}
+    if(s.leader===pick)for(const x of songsOf(s)){const t=SK(x);led.set(t,(led.get(t)||0)+1)}}
   const top=(m,k)=>[...m].sort((a,b)=>b[1]-a[1]).slice(0,k);
   return `<div class="detail"><h2>${esc(pick)}</h2><div class="sm">이 기간 참여 ${mine.length}회</div>
    <div class="chips">${Object.entries(rc).map(([r,c])=>`<span class="chip">${RL[r]} ${c}회</span>`).join("")}</div>
    <div class="cols"><div><h3>자주 함께한 사람</h3><div class="chips">${top(mates,8).map(([n,c])=>`<span class="chip">${esc(n)} ${c}</span>`).join("")||'<span class="sm">없음</span>'}</div></div>
-   ${led.size?`<div><h3>인도할 때 자주 고른 곡</h3><div class="chips">${top(led,8).map(([n,c])=>`<span class="chip">${esc(n)} ${c}</span>`).join("")}</div></div>`:""}
+   ${led.size?`<div><h3>인도할 때 자주 고른 곡</h3><div class="chips">${top(led,8).map(([n,c])=>`<span class="chip">${esc(SL(n))} ${c}</span>`).join("")}</div></div>`:""}
    <div><h3>참여한 날</h3><div class="chips">${mine.map(s=>`<span class="chip">${esc(s.date.slice(5))} ${esc(pm2(s))}</span>`).join("")}</div></div></div>
    <p style="margin:12px 0 0"><button type="button" data-close>접기</button></p></div>`;
   function pm2(s){return people(s).get(pick).map(r=>RL[r]).join("·")}
@@ -280,25 +282,26 @@ function personHTML(F){
 
 /* ---------- songs ---------- */
 function songTable(){const M=new Map();
-  for(const s of S)for(const x of songsOf(s)){const t=x.title.trim();if(!M.has(t))M.set(t,{t,c:0,last:"",keys:new Set(),leaders:new Map(),sub:"",ref:""});
-    const m=M.get(t);m.c++;if(s.date>m.last)m.last=s.date;if(x.key)m.keys.add(x.key);if(x.sub)m.sub=x.sub;if(x.ref)m.ref=x.ref;if(s.leader)m.leaders.set(s.leader,(m.leaders.get(s.leader)||0)+1)}
+  for(const s of S)for(const x of songsOf(s)){const t=SK(x);if(!M.has(t))M.set(t,{k:t,t:x.title.trim(),c:0,last:"",keys:new Set(),leaders:new Map(),sub:(x.sub||"").trim(),ref:""});
+    const m=M.get(t);m.c++;if(s.date>m.last)m.last=s.date;if(x.key)m.keys.add(x.key);if(x.ref)m.ref=x.ref;if(s.leader)m.leaders.set(s.leader,(m.leaders.get(s.leader)||0)+1)}
   return M}
 let TEMPO={},RECKEY={};
+const tv=m=>TEMPO[m.t+" ("+m.sub+")"]??TEMPO[m.t],rk=m=>RECKEY[m.t+" ("+m.sub+")"]??RECKEY[m.t];
 function fitSongCells(){for(const c of document.querySelectorAll("#stab .sc")){c.classList.remove("wr");const b=c.querySelector("b"),t=c.querySelector(".tp");if(t&&t.offsetTop>=b.offsetTop+b.offsetHeight-2)c.classList.add("wr")}}
 const songRO=new ResizeObserver(()=>{if(!$("#v-songs").hidden)fitSongCells()});songRO.observe(document.body);const TL={1:"Ballad",2:"Mid-Slow",3:"Mid",4:"Mid-Up",5:"Up"};
 $("#st").onchange=()=>renderSongs();
 function renderSongs(){
   const M=songTable(),q=$("#sq").value.trim().toLowerCase(),o=$("#ss").value;
-  const tp=$("#st").value;let L=[...M.values()].filter(m=>(!q||(m.t+" "+m.sub).toLowerCase().includes(q))&&(!tp||String(TEMPO[m.t]||"-")===tp));
+  const tp=$("#st").value;let L=[...M.values()].filter(m=>(!q||(m.t+" "+m.sub).toLowerCase().includes(q))&&(!tp||String(tv(m)||"-")===tp));
   L.sort(o==="cnt"?(a,b)=>b.c-a.c||b.last.localeCompare(a.last):o==="last"?(a,b)=>b.last.localeCompare(a.last):o==="old"?(a,b)=>a.last.localeCompare(b.last):(a,b)=>a.t.localeCompare(b.t,"ko"));
   $("#stab").innerHTML=`<thead><tr><th>곡</th><th class="n">횟수</th><th>키</th><th>인도자</th><th>마지막</th></tr></thead><tbody>`+
-   (L.map(m=>`<tr class="pick" data-s="${esc(m.t)}"><td><div class="sc"><b>${esc(m.t)}</b>${TEMPO[m.t]?`<span class="tp">${TL[TEMPO[m.t]]}</span>`:""}${m.sub?`<div class="sm">${esc(m.sub)}</div>`:""}</div></td><td class="n">${m.c}</td><td>${(m.keys.size?[...m.keys]:(RECKEY[m.t]?[RECKEY[m.t]]:[])).map(k=>`<span class="k" style="margin:0 4px 0 0">${esc(k)}</span>`).join("")}</td><td class="sm">${[...m.leaders].sort((a,b)=>b[1]-a[1]).map(([n,c])=>`<div style="white-space:nowrap">${esc(n)} ${c}</div>`).join("")}</td><td class="sm" style="white-space:nowrap">${esc(m.last.slice(2))}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">곡이 없습니다.</td></tr>`)+"</tbody>";
+   (L.map(m=>`<tr class="pick" data-s="${esc(m.k)}"><td><div class="sc"><b>${esc(m.t)}</b>${tv(m)?`<span class="tp">${TL[tv(m)]}</span>`:""}${m.sub?`<div class="sm">${esc(m.sub)}</div>`:""}</div></td><td class="n">${m.c}</td><td>${(m.keys.size?[...m.keys]:(rk(m)?[rk(m)]:[])).map(k=>`<span class="k" style="margin:0 4px 0 0">${esc(k)}</span>`).join("")}</td><td class="sm">${[...m.leaders].sort((a,b)=>b[1]-a[1]).map(([n,c])=>`<div style="white-space:nowrap">${esc(n)} ${c}</div>`).join("")}</td><td class="sm" style="white-space:nowrap">${esc(m.last.slice(2))}</td></tr>`).join("")||`<tr><td colspan="5" class="empty">곡이 없습니다.</td></tr>`)+"</tbody>";
   fitSongCells();
   if(spick){const r=findRow($("#stab"),"data-s",spick);if(r)openAfter(r,songHTML(),false);else spick=null}
 }
 function songHTML(){
-  const hits=S.filter(s=>songsOf(s).some(x=>x.title.trim()===spick));
-  return `<div class="detail"><h2>${esc(spick)}</h2><div class="sm">${hits.length}번 불렀습니다</div>${RECKEY[spick]?`<p class="rk">Recommend Key: <b>${esc(RECKEY[spick])}</b></p>`:""}<div class="scroll"><table><thead><tr><th>날짜</th><th>예배</th><th>인도</th><th>순서</th><th>키</th></tr></thead><tbody>${hits.map(s=>{const i=songsOf(s).findIndex(x=>x.title.trim()===spick),x=songsOf(s)[i];return `<tr><td style="white-space:nowrap">${esc(s.date)}</td><td>${esc(s.type)}</td><td>${esc(s.leader)}</td><td class="n">${i+1}</td><td>${esc(x.key)}</td></tr>`}).join("")}</tbody></table></div><p style="margin:12px 0 0"><button type="button" data-close>접기</button></p></div>`}
+  const hits=S.filter(s=>songsOf(s).some(x=>SK(x)===spick)),[st,su]=spick.split("\u00a6"),sm={t:st,sub:su};
+  return `<div class="detail"><h2>${esc(st)}</h2>${su?`<div class="sm">${esc(su)}</div>`:""}<div class="sm">${hits.length}번 불렀습니다</div>${rk(sm)?`<p class="rk">Recommend Key: <b>${esc(rk(sm))}</b></p>`:""}<div class="scroll"><table><thead><tr><th>날짜</th><th>예배</th><th>인도</th><th>순서</th><th>키</th></tr></thead><tbody>${hits.map(s=>{const i=songsOf(s).findIndex(x=>SK(x)===spick),x=songsOf(s)[i];return `<tr><td style="white-space:nowrap">${esc(s.date)}</td><td>${esc(s.type)}</td><td>${esc(s.leader)}</td><td class="n">${i+1}</td><td>${esc(x.key)}</td></tr>`}).join("")}</tbody></table></div><p style="margin:12px 0 0"><button type="button" data-close>접기</button></p></div>`}
 $("#stab").onclick=e=>{const tb=$("#stab");if(e.target.closest("[data-close]")){shut(tb);spick=null;return}const r=e.target.closest("tr[data-s]");if(!r)return;const same=spick===r.dataset.s;shut(tb);if(same){spick=null;return}spick=r.dataset.s;openAfter(r,songHTML(),true)};
 $("#sq").oninput=renderSongs;$("#ss").onchange=renderSongs;
 
@@ -317,7 +320,7 @@ function drawRows(){$("#fsongs").innerHTML=rows.map((x,i)=>`<div class="srow" da
   <span class="ctl"><button type="button" data-a="up" aria-label="위로">↑</button><button type="button" data-a="dn" aria-label="아래로">↓</button><button type="button" data-a="rm" aria-label="삭제">×</button></span></div>`).join("")}
 $("#fsongs").onclick=e=>{const b=e.target.closest("[data-a]");if(!b)return;syncRows();const i=+b.closest(".srow").dataset.i,a=b.dataset.a;
   if(a==="rm")rows.splice(i,1);else{const j=a==="up"?i-1:i+1;if(j<0||j>=rows.length)return;[rows[i],rows[j]]=[rows[j],rows[i]]}drawRows()};
-$("#fsongs").onchange=e=>{if(!e.target.classList.contains("t1"))return;const r=e.target.closest(".srow"),m=songTable().get(e.target.value.trim());if(!m)return;
+$("#fsongs").onchange=e=>{if(!e.target.classList.contains("t1"))return;const r=e.target.closest(".srow"),m=[...songTable().values()].find(z=>z.t===e.target.value.trim());if(!m)return;
   if(!r.querySelector(".t2").value)r.querySelector(".t2").value=m.sub;if(!r.querySelector(".t4").value)r.querySelector(".t4").value=m.ref;
   if(!r.querySelector(".t3").value){const last=S.filter(s=>songsOf(s).some(x=>x.title.trim()===m.t)).map(s=>songsOf(s).find(x=>x.title.trim()===m.t).key)[0];r.querySelector(".t3").value=last||""}};
 $("#fadd").onclick=()=>{syncRows();rows.push({title:"",sub:"",key:"",ref:"",note:""});drawRows();$("#fsongs").lastElementChild.querySelector(".t1").focus()};
