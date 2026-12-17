@@ -53,6 +53,9 @@ nav button[aria-selected=true]{background:var(--bg);color:var(--berry);opacity:1
 <style>
 .view{padding:20px 0 64px}.view[hidden]{display:none}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:18px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card);min-height:44px}.seg button{flex:1;border:0;border-radius:0;min-height:0;background:none;padding:0 6px;font-size:14px;cursor:pointer;color:var(--mut);white-space:nowrap}.seg button+button{border-left:1px solid var(--line)}.seg button[aria-pressed=true]{background:var(--berry);color:#fff;font-weight:600}
+.bar label.per{flex:1 1 300px}
+.rgrp{margin:6px 0 10px}.rgrp b{display:block;font-size:13px;margin-bottom:4px}.more td{text-align:center;padding:10px}.more button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 18px;cursor:pointer}tr.off td{opacity:.6}
 .bar label{display:grid;gap:4px;font-size:13px;color:var(--mut);flex:1 1 160px}
 .svc{border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:14px;overflow:hidden}
 .svc-h{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;padding:14px 16px;background:var(--soft)}
@@ -108,7 +111,7 @@ tr.dt>td{padding:0;border-bottom:1px solid var(--line)}
 </style>
 <section class="view" id="v-stats" hidden>
   <div class="bar">
-    <label>기간<select id="pp"><option value="all">전체 기간</option><option value="y">올해</option><option value="6">최근 6개월</option><option value="3">최근 3개월</option><option value="1">최근 1개월</option></select></label>
+    <label class="per">기간<div class="seg" role="group" aria-label="기간" data-g="p"><button type="button" data-y="1" aria-pressed="true">최근 1년</button><button type="button" data-y="2" aria-pressed="false">2년</button><button type="button" data-y="3" aria-pressed="false">3년</button><button type="button" data-y="all" aria-pressed="false">전체</button></div></label>
     <label>예배<select id="ptp"><option value="">전체</option></select></label>
   </div>
   <div class="kpis" id="kpis"></div>
@@ -119,6 +122,7 @@ tr.dt>td{padding:0;border-bottom:1px solid var(--line)}
 
 <section class="view" id="v-songs" hidden>
   <div class="bar">
+    <label class="per">기간<div class="seg" role="group" aria-label="기간" data-g="s"><button type="button" data-y="1" aria-pressed="true">최근 1년</button><button type="button" data-y="2" aria-pressed="false">2년</button><button type="button" data-y="3" aria-pressed="false">3년</button><button type="button" data-y="all" aria-pressed="false">전체</button></div></label>
     <label>곡 검색<input id="sq" type="search" placeholder="곡 제목"></label>
     <label>템포<select id="st"><option value="">전체</option><option value="5">Up</option><option value="4">Mid-Up</option><option value="3">Mid</option><option value="2">Mid-Slow</option><option value="1">Ballad</option><option value="-">미지정</option></select></label>
     <label>정렬<select id="ss"><option value="cnt">많이 부른 순</option><option value="last">최근 순</option><option value="old">오래 안 부른 순</option><option value="name">가나다 순</option></select></label>
@@ -242,12 +246,17 @@ function openAfter(tr,html,anim){const cols=tr.children.length;tr.classList.add(
 function findRow(tb,attr,val){return [...tb.querySelectorAll(`tr[${attr}]`)].find(r=>r.getAttribute(attr)===val)}
 
 /* ---------- period ---------- */
-function range(){const p=$("#pp").value,t=today();
-  if(p==="all")return["0000","9999"];
-  if(p==="y")return[t.slice(0,4)+"-01-01",t];
-  const d=new Date();d.setMonth(d.getMonth()-(+p));const f=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return[f,t]}
-function filtered(){const[f,t]=range(),tp=$("#ptp").value;return S.filter(s=>s.date>=f&&s.date<=t&&(!tp||cat(s.type)===tp))}
-$("#pp").onchange=renderStats;
+const PER={p:"1",s:"1"};
+function range(g){const p=PER[g];if(p==="all")return["0000","9999"];
+  const d=new Date();d.setFullYear(d.getFullYear()-(+p));d.setDate(d.getDate()+1);
+  return[d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),"9999"]}
+const inPer=(g,s)=>{const[f,t]=range(g);return s.date>=f&&s.date<=t};
+function filtered(){const tp=$("#ptp").value;return S.filter(s=>inPer("p",s)&&(!tp||cat(s.type)===tp))}
+document.querySelectorAll(".seg").forEach(sg=>sg.onclick=e=>{const b=e.target.closest("button");if(!b)return;
+  sg.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));PER[sg.dataset.g]=b.dataset.y;
+  if(sg.dataset.g==="p")renderStats();else renderSongs()});
+const INACTIVE=new Set("박민수 김민재 김민지 김예지 안지인 장민규 김예은 김정웅 박명식 서승원 이슬기".split(" "));let showAll=false;
+const yd=s=>s.slice(2).replace(/-/g,".");
 $("#ptp").onchange=renderStats;
 
 /* ---------- person stats ---------- */
@@ -259,11 +268,13 @@ function renderStats(){
   const L=[...P.values()].sort((a,b)=>b.tot-a.tot||a.n.localeCompare(b.n,"ko")),max=Math.max(1,...L.map(p=>p.tot));
   const keys=ORDER.map(r=>r[0]);
   $("#ptab").innerHTML=`<thead><tr><th>이름</th><th>참여</th><th class="rs">역할</th>${keys.map(k=>`<th class="n rc">${RL[k]}</th>`).join("")}<th class="rc">최근</th></tr></thead><tbody>`+
-    (L.length?L.map(p=>`<tr class="pick" data-p="${esc(p.n)}"><td><b>${esc(p.n)}</b></td><td><div class="meter"><i style="width:${Math.max(4,p.tot/max*100)}%"></i><span>${p.tot}</span></div></td><td class="rs sm">${keys.filter(k=>p.r[k]).sort((a,b)=>p.r[b]-p.r[a]).map(k=>`${RL[k]} ${p.r[k]}`).join(" · ")}</td>${keys.map(k=>`<td class="n rc ${p.r[k]?"":"zero"}">${p.r[k]||"·"}</td>`).join("")}<td class="sm rc" style="white-space:nowrap">${esc(p.last)}</td></tr>`).join("")
+    (L.length?(()=>{const A=L.filter(p=>!INACTIVE.has(p.n)),I=L.filter(p=>INACTIVE.has(p.n));if(!showAll&&pick&&INACTIVE.has(pick))pick=null;
+      return row(A)+(I.length?(showAll?row(I,1):"")+`<tr class="more"><td colspan="12"><button type="button" data-more>${showAll?"접기":`모두 보기 (+${I.length}명)`}</button></td></tr>`:"")})()
       :`<tr><td colspan="12" class="empty">이 기간에는 기록이 없습니다.</td></tr>`)+"</tbody>";
+  function row(X,off){return X.map(p=>`<tr class="pick${off?" off":""}" data-p="${esc(p.n)}"><td><b>${esc(p.n)}</b></td><td><div class="meter"><i style="width:${Math.max(4,p.tot/max*100)}%"></i><span>${p.tot}</span></div></td><td class="rs sm">${keys.filter(k=>p.r[k]).sort((a,b)=>p.r[b]-p.r[a]).map(k=>`${RL[k]} ${p.r[k]}`).join(" · ")}</td>${keys.map(k=>`<td class="n rc ${p.r[k]?"":"zero"}">${p.r[k]||"·"}</td>`).join("")}<td class="sm rc" style="white-space:nowrap">${esc(yd(p.last))}</td></tr>`).join("")}
   if(pick){const r=findRow($("#ptab"),"data-p",pick),x=r&&personHTML(F);if(x)openAfter(r,x,false);else pick=null}
 }
-$("#ptab").onclick=e=>{if(e.target.closest("[data-close]")){shut($("#ptab"));pick=null;return}const r=e.target.closest("tr[data-p]");if(!r)return;const tb=$("#ptab"),same=pick===r.dataset.p;shut(tb);if(same){pick=null;return}pick=r.dataset.p;const x=personHTML(filtered());if(x)openAfter(r,x,true)};
+$("#ptab").onclick=e=>{if(e.target.closest("[data-more]")){showAll=!showAll;if(!showAll&&pick&&INACTIVE.has(pick)){shut($("#ptab"));pick=null}renderStats();return}if(e.target.closest("[data-close]")){shut($("#ptab"));pick=null;return}const r=e.target.closest("tr[data-p]");if(!r)return;const tb=$("#ptab"),same=pick===r.dataset.p;shut(tb);if(same){pick=null;return}pick=r.dataset.p;const x=personHTML(filtered());if(x)openAfter(r,x,true)};
 function personHTML(F){
   const mine=F.filter(s=>people(s).has(pick));if(!mine.length)return ""
   const rc={},mates=new Map(),led=new Map();
@@ -275,15 +286,14 @@ function personHTML(F){
    <div class="chips">${Object.entries(rc).map(([r,c])=>`<span class="chip">${RL[r]} ${c}회</span>`).join("")}</div>
    <div class="cols"><div><h3>자주 함께한 사람</h3><div class="chips">${top(mates,8).map(([n,c])=>`<span class="chip">${esc(n)} ${c}</span>`).join("")||'<span class="sm">없음</span>'}</div></div>
    ${led.size?`<div><h3>인도할 때 자주 고른 곡</h3><div class="chips">${top(led,8).map(([n,c])=>`<span class="chip">${esc(SL(n))} ${c}</span>`).join("")}</div></div>`:""}
-   <div><h3>참여한 날</h3><div class="chips">${mine.map(s=>`<span class="chip">${esc(s.date.slice(5))} ${esc(pm2(s))}</span>`).join("")}</div></div></div>
+   <div><h3>참여한 날</h3>${ORDER.map(([r])=>{const d=mine.filter(s=>people(s).get(pick).includes(r));return d.length?`<div class="rgrp"><b>${RL[r]} (${d.length})</b><div class="chips">${d.map(s=>`<span class="chip">${esc(yd(s.date))}</span>`).join("")}</div></div>`:""}).join("")}</div></div>
    <p style="margin:12px 0 0"><button type="button" data-close>접기</button></p></div>`;
-  function pm2(s){return people(s).get(pick).map(r=>RL[r]).join("·")}
 }
 
 /* ---------- songs ---------- */
-function songTable(){const M=new Map();
-  for(const s of S)for(const x of songsOf(s)){const t=SK(x);if(!M.has(t))M.set(t,{k:t,t:x.title.trim(),c:0,last:"",keys:new Set(),leaders:new Map(),sub:(x.sub||"").trim(),ref:""});
-    const m=M.get(t);m.c++;if(s.date>m.last)m.last=s.date;if(x.key)m.keys.add(x.key);if(x.ref)m.ref=x.ref;if(s.leader)m.leaders.set(s.leader,(m.leaders.get(s.leader)||0)+1)}
+function songTable(g){const M=new Map();
+  for(const s of S){if(g&&!inPer(g,s))continue;for(const x of songsOf(s)){const t=SK(x);if(!M.has(t))M.set(t,{k:t,t:x.title.trim(),c:0,last:"",keys:new Set(),leaders:new Map(),sub:(x.sub||"").trim(),ref:""});
+    const m=M.get(t);m.c++;if(s.date>m.last)m.last=s.date;if(x.key)m.keys.add(x.key);if(x.ref)m.ref=x.ref;if(s.leader)m.leaders.set(s.leader,(m.leaders.get(s.leader)||0)+1)}}
   return M}
 let TEMPO={},RECKEY={};
 const tv=m=>TEMPO[m.t+" ("+m.sub+")"]??TEMPO[m.t],rk=m=>RECKEY[m.t+" ("+m.sub+")"]??RECKEY[m.t];
@@ -291,7 +301,7 @@ function fitSongCells(){for(const c of document.querySelectorAll("#stab .sc")){c
 const songRO=new ResizeObserver(()=>{if(!$("#v-songs").hidden)fitSongCells()});songRO.observe(document.body);const TL={1:"Ballad",2:"Mid-Slow",3:"Mid",4:"Mid-Up",5:"Up"};
 $("#st").onchange=()=>renderSongs();
 function renderSongs(){
-  const M=songTable(),q=$("#sq").value.trim().toLowerCase(),o=$("#ss").value;
+  const M=songTable("s"),q=$("#sq").value.trim().toLowerCase(),o=$("#ss").value;
   const tp=$("#st").value;let L=[...M.values()].filter(m=>(!q||(m.t+" "+m.sub).toLowerCase().includes(q))&&(!tp||String(tv(m)||"-")===tp));
   L.sort(o==="cnt"?(a,b)=>b.c-a.c||b.last.localeCompare(a.last):o==="last"?(a,b)=>b.last.localeCompare(a.last):o==="old"?(a,b)=>a.last.localeCompare(b.last):(a,b)=>a.t.localeCompare(b.t,"ko"));
   $("#stab").innerHTML=`<thead><tr><th>곡</th><th class="n">횟수</th><th>키</th><th>인도자</th><th>마지막</th></tr></thead><tbody>`+
@@ -300,7 +310,7 @@ function renderSongs(){
   if(spick){const r=findRow($("#stab"),"data-s",spick);if(r)openAfter(r,songHTML(),false);else spick=null}
 }
 function songHTML(){
-  const hits=S.filter(s=>songsOf(s).some(x=>SK(x)===spick)),[st,su]=spick.split("\u00a6"),sm={t:st,sub:su};
+  const hits=S.filter(s=>inPer("s",s)&&songsOf(s).some(x=>SK(x)===spick)),[st,su]=spick.split("\u00a6"),sm={t:st,sub:su};
   return `<div class="detail"><h2>${esc(st)}</h2>${su?`<div class="sm">${esc(su)}</div>`:""}<div class="sm">${hits.length}번 불렀습니다</div>${rk(sm)?`<p class="rk">Recommend Key: <b>${esc(rk(sm))}</b></p>`:""}<div class="scroll"><table><thead><tr><th>날짜</th><th>예배</th><th>인도</th><th>순서</th><th>키</th></tr></thead><tbody>${hits.map(s=>{const i=songsOf(s).findIndex(x=>SK(x)===spick),x=songsOf(s)[i];return `<tr><td style="white-space:nowrap">${esc(s.date)}</td><td>${esc(s.type)}</td><td>${esc(s.leader)}</td><td class="n">${i+1}</td><td>${esc(x.key)}</td></tr>`}).join("")}</tbody></table></div><p style="margin:12px 0 0"><button type="button" data-close>접기</button></p></div>`}
 $("#stab").onclick=e=>{const tb=$("#stab");if(e.target.closest("[data-close]")){shut(tb);spick=null;return}const r=e.target.closest("tr[data-s]");if(!r)return;const same=spick===r.dataset.s;shut(tb);if(same){spick=null;return}spick=r.dataset.s;openAfter(r,songHTML(),true)};
 $("#sq").oninput=renderSongs;$("#ss").onchange=renderSongs;
